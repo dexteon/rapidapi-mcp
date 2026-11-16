@@ -37,14 +37,14 @@ python server.py
 ## Register in hermes
 Stdio server — register by command, not a URL:
 ```
-hermes mcp add rapidapi --command python --args D:/DexProjects/rapidapi-mcp/server.py
+hermes mcp add rapidapi --command python --args <path-to-repo>/server.py
 ```
 or in `%LOCALAPPDATA%/hermes/config.yaml` under `mcp_servers:`:
 ```yaml
   rapidapi:
     type: stdio
     command: python
-    args: [ D:/DexProjects/rapidapi-mcp/server.py ]
+    args: [ <path-to-repo>/server.py ]
     env:
       RAPIDAPI_KEY: ${RAPIDAPI_KEY}
     enabled: true
