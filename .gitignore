@@ -11,3 +11,4 @@ tools/*.local.json
 # Captured stdout/stderr from manual server smoke tests
 /err.txt
 /out.txt
+exports/
