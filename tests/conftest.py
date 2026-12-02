@@ -18,6 +18,19 @@ import quota  # noqa: E402
 import server  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def shared_guard_state(tmp_path, monkeypatch):
+    """Keep the shared guard's tally out of the real D:\\DexBackend state and reset its session."""
+    monkeypatch.setenv("RAPIDAPI_GUARD_STATE", str(tmp_path / "guard-usage.json"))
+    monkeypatch.delenv("RAPIDAPI_SESSION_CAP", raising=False)
+    # The legacy tests probe this server's own floor of 2 with small remaining values; park the
+    # shared floor at 1 so it does not mask them. tests/test_shared_guard.py sets 60 itself.
+    monkeypatch.setenv("RAPIDAPI_FLOOR", "1")
+    if server._guard is not None:
+        server._guard._reset_session_for_tests()
+    yield
+
+
 def api(name, host=None, category="tools", status="unverified", cap=100, hard=True,
         overage=None, search_for="", notes="", **extra):
     slug = name.lower().replace(" ", "-")

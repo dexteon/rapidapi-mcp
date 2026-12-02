@@ -35,6 +35,16 @@ import catalog
 import quota
 import shaping
 
+try:  # shared guard: session stop at 200 calls and a floor of 60 left, across all callers
+    import sys as _sys
+    _sys.path.insert(0, r"D:\DexProjects\claude-config\scripts")
+    import rapidapi_guard as _guard
+except Exception as _exc:  # noqa: BLE001
+    _guard = None
+    import logging as _logging
+    _logging.getLogger(__name__).warning("rapidapi_guard not importable (%s); shared stops are off",
+                                         type(_exc).__name__)
+
 mcp = FastMCP(
     "rapidapi-mcp",
     instructions=("one server exposing your RapidAPI subscriptions. Each API has a status: "
@@ -317,10 +327,23 @@ def do_call(slug: str = "", path: str = "/", method: str = "GET",
         return _fail("host rejected: built URL does not point at the RapidAPI host",
                      host=resolved_host)
 
+    if _guard is not None:  # stricter result wins: the per-slug guard above AND this one
+        ok, why = _guard.allow(resolved_host, force=force)
+        if not ok:
+            return _fail("shared guard blocked call", why, guard="shared", detail=why)
+
     def send(k: str) -> httpx.Response:
-        return _get_client().request(
-            method, url, params=params or None, json=json_body or None,
-            headers={"x-rapidapi-host": resolved_host, "x-rapidapi-key": k})
+        try:
+            resp = _get_client().request(
+                method, url, params=params or None, json=json_body or None,
+                headers={"x-rapidapi-host": resolved_host, "x-rapidapi-key": k})
+        except Exception:
+            if _guard is not None:
+                _guard.record(resolved_host, 0, None)  # an attempt still counts toward the session stop
+            raise
+        if _guard is not None:
+            _guard.record(resolved_host, resp.status_code, resp.headers)
+        return resp
 
     used_secondary = False
     try:
