@@ -37,7 +37,8 @@ import shaping
 
 try:  # shared guard: session stop at 200 calls and a floor of 60 left, across all callers
     import sys as _sys
-    _sys.path.insert(0, r"D:\DexProjects\claude-config\scripts")
+    import os as _os
+    _sys.path.insert(0, _os.environ.get("RAPIDAPI_GUARD_DIR", r"D:\DexProjects\claude-config\scripts"))
     import rapidapi_guard as _guard
 except Exception as _exc:  # noqa: BLE001
     _guard = None

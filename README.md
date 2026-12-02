@@ -35,6 +35,11 @@ first, prints counts). Load the real subscription list with
 JSON shape and the pasted-table format; `--authoritative` marks absent entries
 unsubscribed, `--restore-from-backup` re-adds rows found in `rapidapi_catalog.json.backup`).
 
+RapidAPI has no key-based way to list your subscriptions. `python tools/fetch_subscriptions.py
+--profile <browser-profile-dir> --apply` opens a browser profile that is signed in to
+rapidapi.com, runs the billing page's own data call headless, writes the list as JSON and
+(with `--apply`) imports and reconciles it. It never reads cookie files or prints a token.
+
 ## Quota and guards
 Every response's `x-ratelimit-requests-limit`, `-remaining` and `-reset` headers are stored
 per slug with a timestamp in the usage file, and `rapidapi_call` returns
@@ -46,6 +51,19 @@ A call is blocked unless `force=true` when:
 - live remaining is at or under the floor (default 2, env `RAPIDAPI_MIN_REMAINING`),
 - the local count has reached the hard cap, or
 - the plan has a known overage or bandwidth price (the message states the price).
+
+### Shared guard (optional)
+When the module `rapidapi_guard.py` can be imported (folder in `RAPIDAPI_GUARD_DIR`), every
+call also goes through one guard that all your RapidAPI callers share (scripts, bots, this
+server), with its state in one file:
+- **Session stop:** at most 200 calls per process, all APIs together. `force` never lifts it.
+  It catches loops.
+- **Floor:** an API is refused once fewer than 60 calls are left this month (on plans under
+  500 calls, 12% of the plan). `force` lifts the floor only, and each forced call is logged.
+- **Monthly tally:** billed calls per API per month, kept for 13 months. It stops nothing.
+
+The stricter of this server's own guard and the shared guard wins. Without the module the
+server logs one warning and runs with its own guard only.
 
 ## Errors and size control
 Failures return `{ok: false, status, error, hint, body_excerpt}` with plain-language
@@ -69,6 +87,9 @@ python server.py
   `%USERPROFILE%/Desktop/rapidapi_catalog.json`). It is reloaded whenever the file changes.
 - `RAPIDAPI_USAGE_FILE`: per-slug usage file (default `~/.rapidapi_mcp_usage.json`).
 - `RAPIDAPI_MIN_REMAINING`: quota floor (default 2).
+- `RAPIDAPI_GUARD_DIR`: folder holding `rapidapi_guard.py` for the shared guard (optional).
+- `RAPIDAPI_SESSION_CAP`, `RAPIDAPI_FLOOR`, `RAPIDAPI_GUARD_STATE`: shared guard session stop
+  (default 200), floor (default 60) and state file.
 
 The catalog is the single source of truth (slug, host, endpoints, plan); the server reads
 it and never copies the key.
