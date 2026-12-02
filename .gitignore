@@ -6,6 +6,8 @@ venv/
 .env
 rapidapi_catalog.json
 .rapidapi_mcp_usage.json
+.rapidapi_mcp_usage.json.lock
+tools/*.local.json
 # Captured stdout/stderr from manual server smoke tests
 /err.txt
 /out.txt
